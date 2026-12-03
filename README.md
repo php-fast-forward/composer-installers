@@ -135,22 +135,39 @@ the unchanged-target update, or deliberately remove the bundle to clean that
 verified destination before retargeting. The plugin does not migrate real consumer
 manifests automatically.
 
-## Focused regression checks
+## Regression tests
 
-After `composer install`, run:
+From a Git checkout on Linux with PHP 8.3+, Phar, Git and Composer on `PATH`:
 
 ```sh
-composer validate --strict
-php tests/materialization-regressions.php
-php tests/composer-path-lifecycle.php
+composer install --no-plugins --no-scripts --no-interaction --no-progress
+composer --no-plugins test
 ```
 
-The first runner uses real Composer API objects and synthetic files. The second
-executes the installed Composer CLI against disposable local `path` repositories,
-with Packagist disabled, scripts disabled and an isolated Composer home/cache.
-It exercises install, update, rejected retargeting and deliberate removal for
-relative and absolute destinations. Both retain their synthetic fixtures under
-the ignored `tmp/` directory for inspection; they never operate on real consumers.
+The command validates Composer metadata and runs the focused API checks
+(`php tests/materialization-regressions.php`) and the real Composer CLI lifecycle
+checks (`php tests/composer-path-lifecycle.php`). Both use synthetic fixtures
+under the ignored `tmp/` directory and retain them for inspection. The CLI
+fixtures disable Packagist, network access and Composer scripts, use isolated
+Composer homes/caches and explicitly approve only this plugin. The archive
+smoke check installs the bundled consumer example with the plugin from
+`git archive HEAD`; commit changes to distributed files before validating them
+with that check.
+
+The [Tests workflow](.github/workflows/tests.yml) runs the same command on Linux
+for pull requests to `main` and pushes to `main`:
+
+| PHP | Composer CLI (PHAR) | Plugin API |
+| --- | --- | --- |
+| 8.3 | 2.8.12 | 2.6.0 |
+| 8.4 | 2.11.3 | 2.11.0 |
+| 8.5 | 2.11.3 | 2.11.0 |
+
+These are representative combinations, not every compatible version or OS.
+The lockfile pins the development dependencies for the API checks separately
+from the CLI matrix; it does not constrain consumers and is omitted from Git
+distribution archives. Installing those dependencies requires access to public
+package repositories or a populated Composer cache; the fixture tests do not.
 
 ## Contributing
 

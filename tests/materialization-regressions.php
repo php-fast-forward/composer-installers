@@ -5,10 +5,17 @@ declare(strict_types=1);
 use Composer\Composer;
 use Composer\Config;
 use Composer\Config\JsonConfigSource;
+use Composer\Downloader\DownloadManager;
+use Composer\Installer\InstallationManager;
+use Composer\Installer\LibraryInstaller;
 use Composer\IO\NullIO;
 use Composer\Json\JsonFile;
 use Composer\Package\CompletePackage;
 use Composer\Package\RootPackage;
+use Composer\Util\HttpDownloader;
+use Composer\Util\Loop;
+use FastForward\ComposerInstallers\Plugin;
+use FastForward\ComposerInstallers\ResourceBundleInstaller;
 use FastForward\ComposerInstallers\ResourceBundleMaterializer;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -80,6 +87,31 @@ $run = dirname(__DIR__) . '/tmp/materialization-' . bin2hex(random_bytes(6));
 mkdir($run, 0777, true);
 $failures = [];
 $cases = [];
+
+$cases['plugin registers and unregisters the resource installer'] = static function () use ($run): void {
+    $io = new NullIO();
+    $config = new Config(false, $run);
+    put($run . '/plugin/composer.json', '{}');
+    $config->setConfigSource(new JsonConfigSource(new JsonFile($run . '/plugin/composer.json')));
+    $composer = new Composer();
+    $composer->setConfig($config);
+    $composer->setDownloadManager(new DownloadManager($io));
+    $manager = new InstallationManager(new Loop(new HttpDownloader($io, $config)), $io);
+    $composer->setInstallationManager($manager);
+    $fallback = new LibraryInstaller($io, $composer, null);
+    $manager->addInstaller($fallback);
+    $type = 'fast-forward-resource-bundle';
+
+    $plugin = new Plugin();
+    expect($manager->getInstaller($type) === $fallback, 'Expected the generic installer before activation.');
+    $plugin->activate($composer, $io);
+    expect($manager->getInstaller($type) instanceof ResourceBundleInstaller, 'Activation did not register the bundle installer.');
+    $plugin->deactivate($composer, $io);
+    expect($manager->getInstaller($type) === $fallback, 'Deactivation left the bundle installer registered.');
+    $plugin->activate($composer, $io);
+    $plugin->uninstall($composer, $io);
+    expect($manager->getInstaller($type) === $fallback, 'Plugin uninstall left the bundle installer registered.');
+};
 
 foreach (['relative', 'absolute-inside', 'absolute-outside', 'relative-outside'] as $kind) {
     $cases[$kind . ' install/update/remove'] = static function () use ($run, $kind): void {

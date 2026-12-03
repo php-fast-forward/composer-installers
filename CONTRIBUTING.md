@@ -15,6 +15,12 @@ Select the category and semantic impact that describe the change. Keep published
 history intact; pending notes belong in fragments rather than an `Unreleased`
 section.
 
+To prepare a fragment without installing the changelog tooling, copy the YAML
+front matter structure from an existing fragment, choose its category and type,
+and write the summary under a unique filename. The Changelog workflow validates
+it independently from the [regression tests](README.md#regression-tests), which
+do not require the changelog tooling or skill installation.
+
 Run `composer install` to install the development tools and fetch the project
 skill into `.agents/skills/fast-forward-changelog`. The committed `skills.json`
 selects its GitHub source; the generated `.agents` directory stays out of Git.
