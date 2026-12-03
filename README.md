@@ -137,7 +137,7 @@ manifests automatically.
 
 ## Regression tests
 
-From a Git checkout on Linux with PHP 8.3+, Phar, Git and Composer on `PATH`:
+From a Git checkout on Linux with PHP 8.3+, ext-iconv, Phar, Git and Composer on `PATH`:
 
 ```sh
 composer install --no-plugins --no-scripts --no-interaction --no-progress
