@@ -134,6 +134,7 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon', 'cus
     writeFixture($directory . '/bundle/payload/a.txt', 'first');
     writeFixture($directory . '/bundle/payload/stale.txt', 'stale');
     writeFixture($directory . '/bundle/payload/steady.txt', 'steady');
+    writeFixture($directory . '/bundle/payload/section', 'initial file');
     writeFixture($directory . '/bundle/root-only.txt', 'not payload');
     writeFixture($target . '/consumer.txt', 'keep target');
     runComposer($consumer, ['update', '--no-install']);
@@ -155,12 +156,32 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon', 'cus
     writeFixture($directory . '/bundle/payload/a.txt', 'updated');
     unlink($directory . '/bundle/payload/stale.txt');
     writeFixture($directory . '/bundle/payload/added.txt', 'added');
+    unlink($directory . '/bundle/payload/section');
+    writeFixture($directory . '/bundle/payload/section/child.txt', 'replacement child');
     runComposer($consumer, ['update', 'example/assets']);
     verify(file_get_contents($target . '/a.txt') === 'updated', $kind . ': plugin did not update payload.');
     verify(!file_exists($target . '/stale.txt'), $kind . ': plugin left stale managed entry.');
     $record = readConfiguration($manifestPath);
     verify($record['target-path-format'] === $format && $record['target-path'] === $recordedTarget, $kind . ': equivalent target changed manifest identity.');
-    verify(array_keys($record['entries']) === ['a.txt', 'added.txt', 'steady.txt'], $kind . ': manifest did not refresh owned entries.');
+    verify(
+        array_keys($record['entries']) === ['a.txt', 'added.txt', 'section', 'section/child.txt', 'steady.txt'],
+        $kind . ': manifest did not refresh owned entries.',
+    );
+
+    verify(
+        is_dir($target . '/section') && file_get_contents($target . '/section/child.txt') === 'replacement child',
+        $kind . ': file-to-directory update failed.',
+    );
+    $bundle['version'] = '1.0.2';
+    writeConfiguration($directory . '/bundle/composer.json', $bundle);
+    unlink($directory . '/bundle/payload/section/child.txt');
+    rmdir($directory . '/bundle/payload/section');
+    writeFixture($directory . '/bundle/payload/section', 'replacement file');
+    runComposer($consumer, ['update', 'example/assets']);
+    verify(
+        is_file($target . '/section') && file_get_contents($target . '/section') === 'replacement file',
+        $kind . ': directory-to-file update failed.',
+    );
 
     $manifest = file_get_contents($manifestPath);
     $configuration['extra']['installer-paths'] = ['new/' => ['example/assets']];
@@ -168,7 +189,7 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon', 'cus
     foreach (['a', 'added', 'steady'] as $name) {
         writeFixture($consumer . '/new/' . $name . '.txt', 'consumer ' . $name);
     }
-    $bundle['version'] = '1.0.2';
+    $bundle['version'] = '1.0.3';
     writeConfiguration($directory . '/bundle/composer.json', $bundle);
     unlink($directory . '/bundle/payload/added.txt');
     writeFixture($directory . '/bundle/payload/a.txt', 'third');
@@ -186,6 +207,7 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon', 'cus
     runComposer($consumer, ['remove', 'example/assets']);
     verify(!is_dir($vendor . '/example/assets'), $kind . ': Composer did not remove the bundle package.');
     verify(!file_exists($manifestPath), $kind . ': plugin did not remove manifest.');
+    verify(!file_exists($target . '/section'), $kind . ': plugin did not remove the replacement file.');
     verify(file_get_contents($target . '/consumer.txt') === 'keep target', $kind . ': plugin removed old consumer file.');
     foreach (['a', 'added', 'steady'] as $name) {
         verify(!file_exists($target . '/' . $name . '.txt'), $kind . ': plugin did not clean old managed file ' . $name);
@@ -199,6 +221,7 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon', 'cus
         $configuration = readConfiguration($consumer . '/composer.json');
         $configuration['extra']['installer-paths'] = ['new/' => ['example/assets']];
         writeConfiguration($consumer . '/composer.json', $configuration);
+        unlink($directory . '/bundle/payload/section');
         writeFixture($directory . '/bundle/payload/fresh.txt', 'fresh');
         runComposer($consumer, ['require', 'example/assets:^1.0']);
         $record = readConfiguration($manifestPath);
