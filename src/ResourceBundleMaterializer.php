@@ -132,7 +132,7 @@ final class ResourceBundleMaterializer
         $this->targetIdentity->requireSameTarget($previousManifest, $target);
         $nextEntries = $this->scanPayload($source);
 
-        $this->removeStaleEntries($previousManifest['entries'] ?? [], $nextEntries, $target);
+        $this->removeStaleEntries($previousManifest['entries'] ?? [], $nextEntries, $target, $installPolicy);
         $managedEntries = $this->copyEntries(
             $source,
             $target,
@@ -313,14 +313,23 @@ final class ResourceBundleMaterializer
      *
      * @param array<string, array{type: string, hash?: string}> $previousEntries
      * @param array<string, array{type: string, hash?: string}> $nextEntries
+     * @param InstallPolicy $installPolicy the bundle policy for protecting local edits
      *
      * @return void
      */
-    private function removeStaleEntries(array $previousEntries, array $nextEntries, string $target): void
+    private function removeStaleEntries(array $previousEntries, array $nextEntries, string $target, InstallPolicy $installPolicy): void
     {
         $staleEntries = array_diff_key($previousEntries, $nextEntries);
         foreach ($previousEntries as $relativePath => $entry) {
             if (isset($nextEntries[$relativePath]) && $entry['type'] !== $nextEntries[$relativePath]['type']) {
+                if ('dir' === $entry['type'] && ! $installPolicy->overwritesExistingFiles()) {
+                    foreach ($staleEntries as $childPath => $childEntry) {
+                        if (str_starts_with($childPath, $relativePath . '/') && 'file' === $childEntry['type']
+                            && ! $this->targetFileMatchesEntry($this->join($target, $childPath), $childEntry)) {
+                            unset($staleEntries[$childPath]);
+                        }
+                    }
+                }
                 if ('file' !== $entry['type'] || $this->targetFileMatchesEntry($this->join($target, $relativePath), $entry)) {
                     $staleEntries[$relativePath] = $entry;
                 }

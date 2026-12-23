@@ -361,6 +361,33 @@ foreach (['edited-file', 'nonempty-directory', 'replaced-directory', 'missing-ma
     };
 }
 
+foreach (['child.txt', 'nested/child.txt'] as $child) {
+    $cases['mutable directory replacement preserves edited managed child: ' . $child] = static function () use ($run, $child): void {
+        $directory = $run . '/edited-child-' . str_replace('/', '-', $child);
+        [$materializer, , $bundle, $root] = fixture($directory, 'generated/');
+        $source = $directory . '/bundle';
+        put($source . '/payload/section/' . $child, 'managed');
+        put($source . '/payload/section/unchanged.txt', 'unchanged');
+        $materializer->materialize($bundle, $source);
+        put($root . '/generated/section/' . $child, 'consumer edit');
+        unlink($source . '/payload/section/' . $child);
+        unlink($source . '/payload/section/unchanged.txt');
+        if (dirname($child) !== '.') {
+            rmdir($source . '/payload/section/' . dirname($child));
+        }
+        rmdir($source . '/payload/section');
+        put($source . '/payload/section', 'replacement');
+        $materializer->materialize($bundle, $source);
+        expect(is_dir($root . '/generated/section'), 'Replacement removed the edited child directory.');
+        expect(file_get_contents($root . '/generated/section/' . $child) === 'consumer edit', 'Replacement deleted an edited managed child.');
+        expect(!file_exists($root . '/generated/section/unchanged.txt'), 'Unchanged stale child was not removed.');
+        $manifest = json_decode(file_get_contents($root . '/vendor/fast-forward/.composer-installers/example_assets.json'), true, flags: JSON_THROW_ON_ERROR);
+        expect(!isset($manifest['entries']['section']) && !isset($manifest['entries']['section/' . $child]), 'Skipped replacement or edited child retained ownership.');
+        $materializer->remove($bundle);
+        expect(file_get_contents($root . '/generated/section/' . $child) === 'consumer edit', 'Removal deleted preserved edits.');
+    };
+}
+
 foreach ($cases as $name => $case) {
     try {
         $case();
