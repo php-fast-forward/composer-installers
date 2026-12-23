@@ -269,7 +269,7 @@ final class ResourceBundleMaterializer
                 continue;
             }
 
-            if ((file_exists($targetPath) || is_link($targetPath)) && ! isset($previousEntries[$relativePath])) {
+            if ((file_exists($targetPath) || is_link($targetPath)) && 'file' !== ($previousEntries[$relativePath]['type'] ?? null)) {
                 if ($this->targetFileMatchesEntry($targetPath, $entry)) {
                     $managedEntries[$relativePath] = $entry;
 
@@ -309,7 +309,7 @@ final class ResourceBundleMaterializer
     }
 
     /**
-     * Removes entries that existed in the previous manifest but not in the next payload.
+     * Removes entries that disappeared or changed type in the next payload.
      *
      * @param array<string, array{type: string, hash?: string}> $previousEntries
      * @param array<string, array{type: string, hash?: string}> $nextEntries
@@ -319,6 +319,13 @@ final class ResourceBundleMaterializer
     private function removeStaleEntries(array $previousEntries, array $nextEntries, string $target): void
     {
         $staleEntries = array_diff_key($previousEntries, $nextEntries);
+        foreach ($previousEntries as $relativePath => $entry) {
+            if (isset($nextEntries[$relativePath]) && $entry['type'] !== $nextEntries[$relativePath]['type']) {
+                if ('file' !== $entry['type'] || $this->targetFileMatchesEntry($this->join($target, $relativePath), $entry)) {
+                    $staleEntries[$relativePath] = $entry;
+                }
+            }
+        }
         $this->removeEntries($staleEntries, $target);
     }
 

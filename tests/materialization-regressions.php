@@ -280,6 +280,87 @@ foreach (['relative', 'stripped-absolute'] as $kind) {
     };
 }
 
+foreach (['file-to-directory', 'directory-to-file'] as $transition) {
+    $cases['mutable managed type transition: ' . $transition] = static function () use ($run, $transition): void {
+        $directory = $run . '/' . $transition;
+        [$materializer, , $bundle, $root] = fixture($directory, 'generated/');
+        $source = $directory . '/bundle';
+        if ($transition === 'file-to-directory') {
+            put($source . '/payload/section', 'old file');
+        } else {
+            put($source . '/payload/section/child.txt', 'old child');
+        }
+        $materializer->materialize($bundle, $source);
+        if ($transition === 'file-to-directory') {
+            unlink($source . '/payload/section');
+            put($source . '/payload/section/child.txt', 'new child');
+        } else {
+            unlink($source . '/payload/section/child.txt');
+            rmdir($source . '/payload/section');
+            put($source . '/payload/section', 'new file');
+        }
+        $materializer->materialize($bundle, $source);
+        $manifestPath = $root . '/vendor/fast-forward/.composer-installers/example_assets.json';
+        $manifest = json_decode(file_get_contents($manifestPath), true, flags: JSON_THROW_ON_ERROR);
+        if ($transition === 'file-to-directory') {
+            expect(is_dir($root . '/generated/section'), 'Managed file blocked its replacement directory.');
+            expect(file_get_contents($root . '/generated/section/child.txt') === 'new child', 'Replacement child missing.');
+            expect($manifest['entries']['section']['type'] === 'dir' && isset($manifest['entries']['section/child.txt']), 'Manifest lost replacement directory.');
+        } else {
+            expect(is_file($root . '/generated/section'), 'Managed directory blocked its replacement file.');
+            expect(file_get_contents($root . '/generated/section') === 'new file', 'Replacement file missing.');
+            expect($manifest['entries']['section']['type'] === 'file' && !isset($manifest['entries']['section/child.txt']), 'Manifest lost replacement file.');
+        }
+        $materializer->remove($bundle);
+        expect(!file_exists($root . '/generated/section'), 'Removal left replacement entry behind.');
+        expect(!file_exists($manifestPath), 'Removal left replacement manifest behind.');
+    };
+}
+
+foreach (['edited-file', 'nonempty-directory', 'replaced-directory', 'missing-manifest'] as $conflict) {
+    $cases['mutable type transition protects consumer: ' . $conflict] = static function () use ($run, $conflict): void {
+        $directory = $run . '/' . $conflict;
+        [$materializer, , $bundle, $root] = fixture($directory, 'generated/');
+        $source = $directory . '/bundle';
+        $manifestPath = $root . '/vendor/fast-forward/.composer-installers/example_assets.json';
+        if ($conflict === 'nonempty-directory') {
+            put($source . '/payload/section/child.txt', 'managed child');
+            $materializer->materialize($bundle, $source);
+            put($root . '/generated/section/consumer.txt', 'keep');
+            unlink($source . '/payload/section/child.txt');
+            rmdir($source . '/payload/section');
+            put($source . '/payload/section', 'replacement');
+            $preserved = $root . '/generated/section/consumer.txt';
+        } elseif ($conflict === 'replaced-directory') {
+            put($source . '/payload/section/child.txt', 'managed child');
+            $materializer->materialize($bundle, $source);
+            unlink($root . '/generated/section/child.txt');
+            rmdir($root . '/generated/section');
+            put($root . '/generated/section', 'keep');
+            unlink($source . '/payload/section/child.txt');
+            rmdir($source . '/payload/section');
+            put($source . '/payload/section', 'replacement');
+            $preserved = $root . '/generated/section';
+        } else {
+            put($source . '/payload/section', 'managed file');
+            $materializer->materialize($bundle, $source);
+            put($root . '/generated/section', 'keep');
+            if ($conflict === 'missing-manifest') {
+                unlink($manifestPath);
+            }
+            unlink($source . '/payload/section');
+            put($source . '/payload/section/child.txt', 'replacement');
+            $preserved = $root . '/generated/section';
+        }
+        $materializer->materialize($bundle, $source);
+        expect(file_get_contents($preserved) === 'keep', 'Type transition replaced consumer content.');
+        $manifest = json_decode(file_get_contents($manifestPath), true, flags: JSON_THROW_ON_ERROR);
+        expect(!isset($manifest['entries']['section']), 'Conflict was incorrectly recorded as managed.');
+        $materializer->remove($bundle);
+        expect(file_get_contents($preserved) === 'keep', 'Removal deleted preserved consumer content.');
+    };
+}
+
 foreach ($cases as $name => $case) {
     try {
         $case();
