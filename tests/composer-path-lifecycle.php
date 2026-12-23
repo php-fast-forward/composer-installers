@@ -86,6 +86,7 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon'] as $
     writeConfiguration($consumer . '/composer.json', $configuration);
     writeFixture($directory . '/bundle/payload/a.txt', 'first');
     writeFixture($directory . '/bundle/payload/stale.txt', 'stale');
+    writeFixture($directory . '/bundle/payload/section', 'initial file');
     writeFixture($target . '/consumer.txt', 'keep target');
     runComposer($consumer, $directory, ['update', '--no-scripts', '--no-audit', '--no-progress']);
     verify(file_get_contents($target . '/a.txt') === 'first', $kind . ': plugin did not install payload.');
@@ -98,9 +99,20 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon'] as $
     writeFixture($directory . '/bundle/payload/a.txt', 'updated');
     unlink($directory . '/bundle/payload/stale.txt');
     writeFixture($directory . '/bundle/payload/added.txt', 'added');
+    unlink($directory . '/bundle/payload/section');
+    writeFixture($directory . '/bundle/payload/section/child.txt', 'replacement child');
     runComposer($consumer, $directory, ['update', 'example/assets', '--no-scripts', '--no-audit', '--no-progress']);
     verify(file_get_contents($target . '/a.txt') === 'updated', $kind . ': plugin did not update payload.');
     verify(!file_exists($target . '/stale.txt'), $kind . ': plugin left stale managed entry.');
+
+    verify(is_dir($target . '/section') && file_get_contents($target . '/section/child.txt') === 'replacement child', $kind . ': file-to-directory update failed.');
+    $bundle['version'] = '1.0.2';
+    writeConfiguration($directory . '/bundle/composer.json', $bundle);
+    unlink($directory . '/bundle/payload/section/child.txt');
+    rmdir($directory . '/bundle/payload/section');
+    writeFixture($directory . '/bundle/payload/section', 'replacement file');
+    runComposer($consumer, $directory, ['update', 'example/assets', '--no-scripts', '--no-audit', '--no-progress']);
+    verify(is_file($target . '/section') && file_get_contents($target . '/section') === 'replacement file', $kind . ': directory-to-file update failed.');
 
     $manifestPath = $consumer . '/vendor/fast-forward/.composer-installers/example_assets.json';
     $manifest = file_get_contents($manifestPath);
@@ -109,7 +121,7 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon'] as $
     foreach (['a', 'added', 'stale'] as $name) {
         writeFixture($consumer . '/new/' . $name . '.txt', 'consumer ' . $name);
     }
-    $bundle['version'] = '1.0.2';
+    $bundle['version'] = '1.0.3';
     writeConfiguration($directory . '/bundle/composer.json', $bundle);
     unlink($directory . '/bundle/payload/added.txt');
     writeFixture($directory . '/bundle/payload/a.txt', 'third');
@@ -128,6 +140,7 @@ foreach (['relative', 'absolute-inside', 'absolute-outside', 'posix-colon'] as $
     runComposer($consumer, $directory, ['remove', 'example/assets', '--no-scripts', '--no-audit', '--no-progress']);
     verify(!file_exists($target . '/a.txt') && !file_exists($target . '/added.txt'), $kind . ': plugin did not clean old managed files.');
     verify(!file_exists($manifestPath), $kind . ': plugin did not remove manifest.');
+    verify(!file_exists($target . '/section'), $kind . ': plugin did not remove the replacement file.');
     verify(file_get_contents($target . '/consumer.txt') === 'keep target', $kind . ': plugin removed old consumer file.');
     foreach (['a', 'added', 'stale'] as $name) {
         verify(file_get_contents($consumer . '/new/' . $name . '.txt') === 'consumer ' . $name, $kind . ': cleanup touched new target.');
