@@ -51,6 +51,13 @@
         },
         "sort-packages": true
     },
+    "scripts": {
+        "test": [
+            "@composer --no-plugins validate --strict",
+            "@php tests/materialization-regressions.php",
+            "@php tests/composer-path-lifecycle.php"
+        ]
+    },
     "extra": {
         "branch-alias": {
             "dev-main": "1.x-dev"

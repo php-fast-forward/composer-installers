@@ -1,0 +1,45 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer-lifecycle:
+    name: PHP ${{ matrix.php }} / Composer ${{ matrix.composer }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.3'
+            composer: '2.8.12'
+          - php: '8.4'
+            composer: '2.11.3'
+          - php: '8.5'
+            composer: '2.11.3'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:${{ matrix.composer }}
+          coverage: none
+      - name: Show runtime and plugin API
+        run: |
+          php --version
+          composer --version
+          composer --no-plugins show --platform composer-plugin-api
+      - name: Install locked development dependencies
+        run: composer install --no-plugins --no-scripts --no-interaction --no-progress
+      - name: Run tests
+        run: composer --no-plugins test

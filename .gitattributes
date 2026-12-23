@@ -8,4 +8,5 @@
 /.agents/ export-ignore
 /skills.json export-ignore
 /.changelog/ export-ignore
+/composer.lock export-ignore
 /CONTRIBUTING.md export-ignore
