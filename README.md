@@ -70,7 +70,9 @@ install` safe after deleting `vendor/`. If an existing file differs from the
 payload and no manifest marks it as managed, that path is skipped with a warning
 instead of overwriting a consumer customization. The installer still materializes
 the remaining payload entries and records only copied or adopted entries in the
-manifest.
+manifest. Managed files that still match their recorded content can become
+directories on update, and empty managed directories can become files. Type
+changes preserve edited files and directories containing unrelated consumer data.
 
 The `authoritative` policy is intended for generated or shared automation such
 as GitHub workflow bundles. It overwrites existing divergent target files and
