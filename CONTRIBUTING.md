@@ -36,7 +36,7 @@ Review that PR's version, history and consumed fragments before merging.
 After that approved version PR is merged into `main`, automatic publication
 creates its version tag and GitHub Release. The workflow never merges PRs.
 
-When trying the skill's PHP API example in a disposable target, validate that
-target explicitly: add `--cwd=/absolute/project` to the subsequent `check`
-command. This avoids checking the source repository instead of the example's
-output.
+The Changelog package ships a compiled CLI. For the skill's optional PHP API
+example, pass the autoloader from a matching Changelog source checkout with
+development dependencies installed. Use a disposable target and pass
+`--cwd=/absolute/project` to `check` so it validates that target.
