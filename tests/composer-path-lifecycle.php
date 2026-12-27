@@ -60,6 +60,7 @@ function runComposer(string $consumer, array $arguments, bool $success = true): 
             'COMPOSER_HOME' => $runtime . '/home',
             'COMPOSER_CACHE_DIR' => $runtime . '/cache',
             'COMPOSER_DISABLE_NETWORK' => '1',
+            ...('1' === getenv('COMPOSER_ALLOW_SUPERUSER') ? ['COMPOSER_ALLOW_SUPERUSER' => '1'] : []),
         ],
     );
     verify(($status === 0) === $success, 'composer ' . implode(' ', $arguments) . ' returned ' . $status . ': ' . $output);

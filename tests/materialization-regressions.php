@@ -109,6 +109,7 @@ $cases['plugin registers and unregisters the resource installer'] = static funct
     $plugin->deactivate($composer, $io);
     expect($manager->getInstaller($type) === $fallback, 'Deactivation left the bundle installer registered.');
     $plugin->activate($composer, $io);
+    expect($manager->getInstaller($type) instanceof ResourceBundleInstaller, 'Reactivation did not register the bundle installer.');
     $plugin->uninstall($composer, $io);
     expect($manager->getInstaller($type) === $fallback, 'Plugin uninstall left the bundle installer registered.');
 };
