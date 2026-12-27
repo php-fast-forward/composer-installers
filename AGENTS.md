@@ -41,21 +41,21 @@ not merge a version PR or publish a release without separate authorization.
 
 ## Testing Instructions
 
-Use the smallest relevant check while editing:
+Use the same entrypoint as CI, without activating repository plugins or scripts
+during dependency installation:
 
 ```bash
-composer validate --strict
+composer install --no-plugins --no-scripts --no-interaction --no-progress
+composer --no-plugins test
 ```
 
-For installer behavior, create a throwaway consumer project that requires this
-repository and a local `fast-forward-resource-bundle` package through Composer
-`path` repositories.
-
-Run `php tests/materialization-regressions.php` for focused ownership/path
-regressions and `php tests/composer-path-lifecycle.php` for actual Composer
-install/update/remove hooks in synthetic local path consumers. Fixtures remain
-under ignored `tmp/`; preserve real consumer data. Legacy manifests without
-`target-path-format` require explicit owner verification, never guessed repair.
+For focused checks, run `composer --no-plugins validate --strict`,
+`php tests/materialization-regressions.php` for ownership/path regressions or
+`php tests/composer-path-lifecycle.php` for real Composer hooks. The latter
+creates synthetic local path consumers and tests the bundled example from
+`git archive HEAD`. Fixtures remain under ignored `tmp/`; preserve real consumer
+data. Legacy manifests without `target-path-format` require explicit owner
+verification, never guessed repair.
 
 ## Code Style
 
