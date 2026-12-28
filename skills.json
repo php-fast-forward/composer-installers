@@ -21,7 +21,7 @@
         {
             "from": "github",
             "package": "php-fast-forward/changelog",
-            "ref": "^0.4.0"
+            "ref": "^0.7.1"
         }
     ]
 }
