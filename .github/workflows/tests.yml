@@ -26,7 +26,7 @@ jobs:
           - php: '8.5'
             composer: '2.11.3'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@v2

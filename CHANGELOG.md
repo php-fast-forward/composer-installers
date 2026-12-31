@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- chore(deps): bump actions/checkout from 6 to 7 in the github-actions group
+
+  Update dependencies: `actions/checkout`.
+
+  ([#32](https://github.com/php-fast-forward/composer-installers/pull/32), @dependabot[bot])
+
 - chore(deps-dev): bump composer/composer from 2.11.3 to 2.11.4 in the composer-development group
 
   Update dependencies: `composer/composer`.
